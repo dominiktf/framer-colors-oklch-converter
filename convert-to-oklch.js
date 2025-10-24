@@ -44,8 +44,16 @@ function convertToOklch(colorString) {
   // Convert to OKLCH
   const oklch = toOklch(parsed);
 
+  // Round values for cleaner output
+  const rounded = {
+    ...oklch,
+    l: Math.round(oklch.l * 10000) / 10000, // lightness to 4 decimals (percentage)
+    c: Math.round(oklch.c * 10000) / 10000, // chroma to 4 decimals
+    h: oklch.h !== undefined ? Math.round(oklch.h * 100) / 100 : undefined // hue to 2 decimals
+  };
+
   // Format as CSS string
-  return formatCss(oklch);
+  return formatCss(rounded);
 }
 
 // Function to convert name to CSS variable format
