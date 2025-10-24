@@ -1,0 +1,13 @@
+{
+  "name": "colors-oklch-converter",
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Convert color definitions to OKLCH format",
+  "main": "convert-to-oklch.js",
+  "scripts": {
+    "convert": "node convert-to-oklch.js"
+  },
+  "dependencies": {
+    "culori": "^4.0.1"
+  }
+}
