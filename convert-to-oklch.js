@@ -56,47 +56,64 @@ function convertToOklch(colorString) {
   return formatCss(rounded);
 }
 
-// Function to convert name to CSS variable format
-function toVarName(name) {
-  const varName = name
+// Slugify a name: lowercase, spaces to hyphens, drop parentheses
+function slugify(name) {
+  return name
     .toLowerCase()
     .replace(/\s+/g, '-')
     .replace(/[()]/g, '');
-  return `--${prefix}-${varName}`;
 }
 
-// Sort colors alphabetically by name
-const sortedColors = [...stylesData.colors].sort((a, b) =>
-  a.name.localeCompare(b.name)
-);
+// Function to convert name to CSS variable format
+function toVarName(name) {
+  return `--${prefix}-${slugify(name)}`;
+}
 
-// Process all colors and generate CSS
-let cssOutput = ':root {\n';
+// Derive the collection from a color's path, e.g. "/Web App/Text" -> "Web App"
+function collectionOf(color) {
+  const segments = (color.path || '').split('/').filter(Boolean);
+  return segments.length > 1 ? segments[0] : 'styles';
+}
 
-// Add light mode colors
-sortedColors.forEach(color => {
-  if (color.light) {
-    const varName = toVarName(color.name);
-    const oklchColor = convertToOklch(color.light);
-    cssOutput += `  ${varName}: ${oklchColor};\n`;
+// Group colors by collection so each collection gets its own file.
+// Colors are namespaced per collection, which also avoids name collisions
+// between collections that reuse the same token names (e.g. "Text", "Page").
+const groups = new Map();
+for (const color of stylesData.colors) {
+  const collection = collectionOf(color);
+  if (!groups.has(collection)) groups.set(collection, []);
+  groups.get(collection).push(color);
+}
+
+let filesWritten = 0;
+
+for (const [collection, colors] of groups) {
+  const sortedColors = [...colors].sort((a, b) => a.name.localeCompare(b.name));
+
+  // Light mode
+  let cssOutput = ':root {\n';
+  sortedColors.forEach(color => {
+    if (color.light) {
+      cssOutput += `  ${toVarName(color.name)}: ${convertToOklch(color.light)};\n`;
+    }
+  });
+  cssOutput += '}\n';
+
+  // Dark mode (only if this collection has any dark values)
+  if (sortedColors.some(color => color.dark)) {
+    cssOutput += '\n.dark {\n';
+    sortedColors.forEach(color => {
+      if (color.dark) {
+        cssOutput += `  ${toVarName(color.name)}: ${convertToOklch(color.dark)};\n`;
+      }
+    });
+    cssOutput += '}\n';
   }
-});
 
-cssOutput += '}\n\n.dark {\n';
+  const fileName = `styles-${slugify(collection)}-oklch.css`;
+  writeFileSync(`./${fileName}`, cssOutput, 'utf-8');
+  console.log(`✓ ${fileName} — ${colors.length} color tokens`);
+  filesWritten++;
+}
 
-// Add dark mode colors
-sortedColors.forEach(color => {
-  if (color.dark) {
-    const varName = toVarName(color.name);
-    const oklchColor = convertToOklch(color.dark);
-    cssOutput += `  ${varName}: ${oklchColor};\n`;
-  }
-});
-
-cssOutput += '}\n';
-
-// Write to CSS file
-writeFileSync('./styles-oklch.css', cssOutput, 'utf-8');
-
-console.log('✓ Conversion complete! Output written to styles-oklch.css');
-console.log(`  Converted ${stylesData.colors.length} color tokens`);
+console.log(`\n✓ Conversion complete! Wrote ${filesWritten} file(s) from ${stylesData.colors.length} color tokens`);

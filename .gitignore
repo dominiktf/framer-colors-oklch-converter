@@ -178,4 +178,4 @@ dist
 
 # Custom
 styles.json
-styles-oklch.css
+styles-*oklch.css
